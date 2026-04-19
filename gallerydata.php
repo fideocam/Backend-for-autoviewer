@@ -1,72 +1,74 @@
-<?php 
-/*
-header("Content-type: text/xml");
-header('Cache-Control: no-store, no-cache, must-revalidate'); 
-header('Cache-Control: post-check=0, pre-check=0', FALSE); 
-header('Pragma: no-cache'); 
-*/
-//ISO-8859-1
-	
-	if ( file_exists('config.php') )
-{
-   include('config.php');
-}
-	
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+
 echo '<?xml version="1.0" encoding="UTF-8"?>';
-$id = (int)$_REQUEST['id'];
-//get the gallery details
-mysql_connect('localhost',$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-$query= "SELECT * FROM galleriat where id=" . $id;
-$result=mysql_query($query);
-mysql_close();
-$i = 0;
+$id = (int)($_REQUEST['id'] ?? 0);
 
-$title = mysql_result($result,$i,"nimi");
-$frameColor = mysql_result($result,$i,"frameColor");
-$frameWidth = mysql_result($result,$i,"frameWidth");
-$imagePadding = mysql_result($result,$i,"imagePadding");
-$displayTime = mysql_result($result,$i,"displayTime");
-
-
-print("<gallery title=\"" . $title . "\" frameColor=\"" . $frameColor . "\" frameWidth=\"" . $frameWidth . "\" imagePadding=\"" . $imagePadding ."\" displayTime=\"" . $displayTime . "\">");
-if ( file_exists('config.php') )
-{
-   include('config.php');
+$db = autoviewer_db();
+$stmt = $db->prepare('SELECT * FROM galleriat WHERE id = ? LIMIT 1');
+if ($stmt === false) {
+    exit;
 }
-mysql_connect('localhost',$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-$query= "SELECT * FROM kuvat where galleria = " .  $id. " ORDER by jarjestys";
-$result=@mysql_query($query);
-$num=@mysql_numrows($result);
-mysql_close();
-$i=0;
-while ($i < $num) {
-	$file = mysql_result($result,$i,"name");
-	$nimi = mysql_result($result,$i,"nimi");
-	$koko = mysql_result($result,$i,"lapimitta");
-	$hinta = mysql_result($result,$i,"hinta");
-	$pysty = mysql_result($result,$i,"pysty");
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$g = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
-	echo '<image>';
-   	echo '<filename>images/'.$file.'</filename>';
-	echo '<caption>';
-	if(strlen($nimi) >= 1) echo $nimi ."\n"; // \n
-	if($koko >= 1) echo ' ø ' . $koko . "cm \n";
-	if($hinta >= 1) echo '€'. $hinta . "\n";
-	echo '</caption>';
-
-//ø = &Oslash; ja € = &#8364;
-//\n escape character
-
-/* ei oo boolean*/
-	if($pysty == 0){	
-		echo '<width>533</width><height>800</height>';
-	}else{
-		echo '<width>800</width><height>533</height>';
-	}
-	echo '</image>';      
-	$i++;
+if ($g === null) {
+    echo '<gallery title="" frameColor="#000000" frameWidth="0" imagePadding="0" displayTime="0"></gallery>';
+    exit;
 }
+
+$title = (string)($g['nimi'] ?? '');
+$frameColor = (string)($g['frameColor'] ?? '#000000');
+$frameWidth = (string)($g['frameWidth'] ?? '0');
+$imagePadding = (string)($g['imagePadding'] ?? '0');
+$displayTime = (string)($g['displayTime'] ?? ($g['displaytime'] ?? '0'));
+
+echo '<gallery title="' . xml_attr($title) . '" frameColor="' . xml_attr($frameColor) . '" frameWidth="' . xml_attr($frameWidth) . '" imagePadding="' . xml_attr($imagePadding) . '" displayTime="' . xml_attr($displayTime) . '">';
+
+$stmt2 = $db->prepare('SELECT * FROM kuvat WHERE galleria = ? ORDER BY jarjestys');
+if ($stmt2 === false) {
+    echo '</gallery>';
+    exit;
+}
+$stmt2->bind_param('i', $id);
+$stmt2->execute();
+$res = $stmt2->get_result();
+while ($row = $res->fetch_assoc()) {
+    $file = autoviewer_image_basename((string)($row['name'] ?? ''));
+    if ($file === '') {
+        continue;
+    }
+    $nimi = (string)($row['nimi'] ?? '');
+    $koko = (string)($row['lapimitta'] ?? '');
+    $hinta = (string)($row['hinta'] ?? '');
+    $pysty = (int)($row['pysty'] ?? 0);
+
+    echo '<image>';
+    echo '<filename>images/' . xml_text($file) . '</filename>';
+    echo '<caption>';
+    if (strlen($nimi) >= 1) {
+        echo xml_text($nimi) . "\n";
+    }
+    if ($koko !== '' && (float) $koko >= 1) {
+        echo xml_text(' ø ' . $koko . "cm \n");
+    }
+    if ($hinta !== '' && (int) $hinta >= 1) {
+        echo xml_text('€' . $hinta . "\n");
+    }
+    echo '</caption>';
+
+    if ($pysty === 0) {
+        echo '<width>533</width><height>800</height>';
+    } else {
+        echo '<width>800</width><height>533</height>';
+    }
+    echo '</image>';
+}
+$stmt2->close();
+
 echo '</gallery>';
-?>

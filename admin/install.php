@@ -1,23 +1,34 @@
-<?php 
-if ( file_exists('../config.php') )
-{
-   include('../config.php');
-}
-echo 'Creating database: ' . $database . '....';
-$conn = mysql_connect($host,$username,$password);
-if (!$conn)
-  {
-  die('Could not connect: ' . mysql_error());
-  }
-$sql = "CREATE DATABASE " . $database . " IF NOT EXISTS";
-mysql_query( $sql, $conn );
-$conn = mysql_connect('localhost',$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-$sql = 'DROP TABLE IF EXISTS `kuvat`';
-mysql_query( $sql, $conn );
- 
+<?php
 
-$sql = 'CREATE TABLE  `kuvat` (
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/config.php';
+
+if (!preg_match('/^[a-zA-Z0-9_]+$/', $database)) {
+    exit('Invalid database name in config.');
+}
+
+echo 'Creating database: ' . htmlspecialchars($database, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '....';
+
+$conn = new mysqli($host, $username, $password);
+if ($conn->connect_errno) {
+    exit('Could not connect: ' . $conn->connect_error);
+}
+
+$dbEsc = str_replace('`', '``', $database);
+$sql = 'CREATE DATABASE IF NOT EXISTS `' . $dbEsc . '`';
+if (!$conn->query($sql)) {
+    exit('Error creating database: ' . $conn->error);
+}
+
+if (!$conn->select_db($database)) {
+    exit('Unable to select database: ' . $conn->error);
+}
+
+$sql = 'DROP TABLE IF EXISTS `kuvat`';
+$conn->query($sql);
+
+$sql = 'CREATE TABLE `kuvat` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(120) NOT NULL,
   `nimi` varchar(120) NOT NULL,
@@ -27,15 +38,17 @@ $sql = 'CREATE TABLE  `kuvat` (
   `galleria` int(10) unsigned NOT NULL,
   `jarjestys` int(10) unsigned NOT NULL,
   PRIMARY KEY (`id`)
-)';
-   
-echo 'Creating table: \'images\'....';
-mysql_query( $sql, $conn );
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+
+echo "Creating table: 'images'....";
+if (!$conn->query($sql)) {
+    exit('Error creating kuvat: ' . $conn->error);
+}
 
 $sql = 'DROP TABLE IF EXISTS `galleriat`';
-mysql_query( $sql, $conn);
+$conn->query($sql);
 
-$sql = 'CREATE TABLE  `galleriat` (
+$sql = 'CREATE TABLE `galleriat` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `link` varchar(120) NOT NULL,
   `frameColor` varchar(120) NOT NULL,
@@ -45,9 +58,12 @@ $sql = 'CREATE TABLE  `galleriat` (
   `nimi` varchar(120) NOT NULL,
   `jarjestys` int(10) unsigned NOT NULL,
   PRIMARY KEY (`id`)
-)';  
-   
-echo 'Creating table: \'gallery\'....';
-mysql_query( $sql, $conn );
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
 
-?>
+echo "Creating table: 'gallery'....";
+if (!$conn->query($sql)) {
+    exit('Error creating galleriat: ' . $conn->error);
+}
+
+$conn->close();
+echo ' Done.';

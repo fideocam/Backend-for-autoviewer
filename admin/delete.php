@@ -1,54 +1,63 @@
-<?php 
-$id = (int)$_REQUEST['id'];
+<?php
 
-delete($id);
+declare(strict_types=1);
 
-function delete($id){
-	
-	if (file_exists('../config.php') ){include('../config.php');}
-	mysql_connect('localhost',$username,$password);
+require_once dirname(__DIR__) . '/bootstrap.php';
 
-	//delete file 
-	//distinct, unique tjs.
-	
-	@mysql_select_db($database) or die('Unable to select database');
-	$query2= "select name from kuvat where id = " . $id; 
-	$result2=mysql_query($query2);
-	$num=@mysql_numrows($result2);
-	$i=0;
-	if($num > 0){
-	while ($i < $num) {
-		$nimi = mysql_result($result2,$i,"name");
-		$i++;
-	}
-	$dir = "../images/";
-	
-	//Check if duplicate image in another gallery
-	@mysql_select_db($database) or die('Unable to select database');
-	$query= "SELECT count(*) AS rec FROM kuvat k where name = '" . $nimi . "'"; 
-	$result3=mysql_query($query);
-	$num2=mysql_numrows($result3); 
-	$i2=0;
-	while ($i2 < $num2) {
-		$rec = mysql_result($result3,$i2,"rec");
-		if($rec < 2){
-			unlink($dir . $nimi);
-			echo "Image #" . $id . " removed. "; 
-		}else{
-			echo "Image " . $id . " noticed in another gallery and file not removed permanently. ";
-		}
-		$i2++;
-	}
-	}
-	//remove from db
+$id = (int)($_REQUEST['id'] ?? 0);
+delete_image($id);
 
-	@mysql_select_db($database) or die('Unable to select database');
-	$query= "delete from kuvat where id = " . $id; 
-	$result=mysql_query($query);
-	mysql_close();
-	
-	//gallery.php?gallery=" . $gallery ."\">
-	echo "<a href=\"index.php\">Takaisin etusivulle</a>";
-	
-	}
-?>
+function delete_image(int $id): void
+{
+    $db = autoviewer_db();
+    $stmt = $db->prepare('SELECT name FROM kuvat WHERE id = ? LIMIT 1');
+    if ($stmt === false) {
+        return;
+    }
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($row === null) {
+        echo '<a href="index.php">Back</a>';
+        return;
+    }
+
+    $nimi = autoviewer_image_basename((string)($row['name'] ?? ''));
+    if ($nimi === '') {
+        echo '<a href="index.php">Back</a>';
+        return;
+    }
+
+    $dir = dirname(__DIR__) . '/images/';
+
+    $stmt2 = $db->prepare('SELECT COUNT(*) AS rec FROM kuvat WHERE name = ?');
+    if ($stmt2 === false) {
+        return;
+    }
+    $stmt2->bind_param('s', $nimi);
+    $stmt2->execute();
+    $cntRow = $stmt2->get_result()->fetch_assoc();
+    $stmt2->close();
+    $rec = (int)($cntRow['rec'] ?? 0);
+
+    if ($rec < 2) {
+        $path = $dir . $nimi;
+        if (is_file($path)) {
+            unlink($path);
+        }
+        echo 'Image #' . $id . ' removed. ';
+    } else {
+        echo 'Image ' . $id . ' noticed in another gallery and file not removed permanently. ';
+    }
+
+    $stmt3 = $db->prepare('DELETE FROM kuvat WHERE id = ?');
+    if ($stmt3 !== false) {
+        $stmt3->bind_param('i', $id);
+        $stmt3->execute();
+        $stmt3->close();
+    }
+
+    echo '<a href="index.php">Takaisin etusivulle</a>';
+}

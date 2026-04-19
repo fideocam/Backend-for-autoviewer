@@ -1,48 +1,65 @@
-<?php 
-$id = (int)$_REQUEST['gallery'];
-delete($id);
-function delete($id){
-	
-	if ( file_exists('../config.php') ){include('../config.php');}
-	mysql_connect('localhost',$username,$password);	
-	//delete all the files in the gallery 
-	@mysql_select_db($database) or die('Unable to select database');
-	//todo: faster way to check for mass doubles before deleting using distinct, unique or join in the original
-	$query2= "select name from kuvat where galleria = " . $id; 
-	$result2=mysql_query($query2);
-	$num=mysql_numrows($result2);
-	$i=0;
-	$dir = "../images/";
-	while ($i < $num) {
-		//delete image file
-		$nimi = mysql_result($result2,$i,"name");
-			//Check if duplicate image in another gallery
-		@mysql_select_db($database) or die('Unable to select database');
-		$query= "SELECT count(*) AS rec FROM kuvat k where name = '" . $nimi . "'"; 
-		$result3=mysql_query($query);
-		$num2=mysql_numrows($result3); 
-		$i2=0;
-		while ($i2 < $num2) {
-			$rec = mysql_result($result3,$i2,"rec");
-		if($rec < 2){
-			unlink($dir . $nimi);
-			echo "Image '" . $nimi . "' removed. </br>"; 
-		}else{
-			echo "Image '" . $nimi . "' noticed in another gallery and file not removed permanently. </br>";
-		}
-		$i2++;
-		}
-		//remove image from db
-		@mysql_select_db($database) or die('Unable to select database');
-		$query= "delete from kuvat where name = '" . $nimi . "' and galleria=" . $id; 
-		$result=mysql_query($query);
-		//echo "Image " .  $nimi . " removed. ";
-		$i++;
-	}
-	@mysql_select_db($database) or die('Unable to select database');
-	$query= "delete from galleriat where id = " . $id; 
-	$result=mysql_query($query);
-	mysql_close();
-	echo "gallery #" . $id . " removed. Notice that the deleted image files may have been used in other galleries also. <a href=\"index.php\">Back to index page</a>";
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+$id = (int)($_REQUEST['gallery'] ?? 0);
+delete_gallery($id);
+
+function delete_gallery(int $id): void
+{
+    $db = autoviewer_db();
+    $stmt = $db->prepare('SELECT name FROM kuvat WHERE galleria = ?');
+    if ($stmt === false) {
+        return;
+    }
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $dir = dirname(__DIR__) . '/images/';
+
+    while ($row = $res->fetch_assoc()) {
+        $nimi = autoviewer_image_basename((string)($row['name'] ?? ''));
+        if ($nimi === '') {
+            continue;
+        }
+
+        $stmt2 = $db->prepare('SELECT COUNT(*) AS rec FROM kuvat WHERE name = ?');
+        if ($stmt2 === false) {
+            continue;
+        }
+        $stmt2->bind_param('s', $nimi);
+        $stmt2->execute();
+        $cntRow = $stmt2->get_result()->fetch_assoc();
+        $stmt2->close();
+        $rec = (int)($cntRow['rec'] ?? 0);
+
+        if ($rec < 2) {
+            $path = $dir . $nimi;
+            if (is_file($path)) {
+                unlink($path);
+            }
+            echo "Image '" . h($nimi) . "' removed.<br/>";
+        } else {
+            echo "Image '" . h($nimi) . "' noticed in another gallery and file not removed permanently.<br/>";
+        }
+
+        $stmt3 = $db->prepare('DELETE FROM kuvat WHERE name = ? AND galleria = ?');
+        if ($stmt3 !== false) {
+            $stmt3->bind_param('si', $nimi, $id);
+            $stmt3->execute();
+            $stmt3->close();
+        }
+    }
+    $stmt->close();
+
+    $stmt4 = $db->prepare('DELETE FROM galleriat WHERE id = ?');
+    if ($stmt4 !== false) {
+        $stmt4->bind_param('i', $id);
+        $stmt4->execute();
+        $stmt4->close();
+    }
+
+    echo 'gallery #' . $id . ' removed. Notice that the deleted image files may have been used in other galleries also. <a href="index.php">Back to index page</a>';
 }
-?>

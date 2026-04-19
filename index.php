@@ -1,42 +1,33 @@
-<html><head><title>Gallery</title>
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+
+$db = autoviewer_db();
+$result = $db->query('SELECT * FROM galleriat ORDER BY jarjestys');
+$rows = [];
+if ($result instanceof mysqli_result) {
+    $rows = $result->fetch_all(MYSQLI_ASSOC);
+    $result->free();
+}
+?><html><head><title>Gallery</title>
 <style type="text/css">
 @import 'index.css';
 @import 'layout1.css';
 </style>
 </head><body><div id="lista">
 <?php
-if ( file_exists('config.php') )
-{
-   include('config.php');
+if (count($rows) < 1) {
+    echo 'Log-in as admin to add the first images';
+} else {
+    foreach ($rows as $row) {
+        $title = (string)($row['link'] ?? '');
+        $id = (int)($row['id'] ?? 0);
+        echo '<div><a href="gallery.php?id=' . $id . '">';
+        echo h($title);
+        echo '</a></div>';
+    }
 }
-mysql_connect('localhost',$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-//TODO: galleries with images
-$query= "SELECT * FROM galleriat order by jarjestys";
-$result=mysql_query($query);
-$num= @mysql_numrows($result);
-
-if ($num <1){ 
-		echo 'Log-in as admin to add the first images';
-}else{
-$i=0;
-while ($i < $num) {
-	$title = mysql_result($result,$i,"link");
-	$id = mysql_result($result,$i,"id");
-	//thumbnail - first image from each gallery?
-	echo '<div><a href=gallery.php?id=';
-	echo $id;
-	echo '>';
-	echo $title;
-	echo '</a></div>';      
-	$i++;
-}
-}
-mysql_close();
 echo '</div>';
-?>
-
-<?php
 echo '</body></html>';
-?>
-	

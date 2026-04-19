@@ -1,0 +1,11 @@
+{
+  "name": "fideocam/backend-for-autoviewer",
+  "description": "PHP/MySQL backend for Autoviewer galleries",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.2",
+    "ext-mysqli": "*",
+    "ext-gd": "*",
+    "ext-fileinfo": "*"
+  }
+}

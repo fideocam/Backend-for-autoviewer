@@ -1,9 +1,53 @@
 <?php
-print '<?xml version=3D"1.0" encoding=3D"utf-8"?>';
-print '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml10.dtd">';
-?>
-<html>
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+$db = autoviewer_db();
+$id = (int)($_REQUEST['id'] ?? 0);
+$file = '';
+$nimi = '';
+$radius = '';
+$hinta = '';
+$pysty = 0;
+
+if (isset($_REQUEST['testi'])) {
+    $id = (int) $_REQUEST['testi'];
+    $nimiIn = (string)($_REQUEST['nimi'] ?? '');
+    $pystyarvo = (int)($_REQUEST['pysty'] ?? 0);
+    $radiusIn = (string)($_REQUEST['radius'] ?? '0');
+    $hintaIn = (int)($_REQUEST['hinta'] ?? 0);
+
+    $stmt = $db->prepare('UPDATE kuvat SET nimi = ?, pysty = ?, lapimitta = ?, hinta = ? WHERE id = ?');
+    if ($stmt !== false) {
+        $stmt->bind_param('sisii', $nimiIn, $pystyarvo, $radiusIn, $hintaIn, $id);
+        $stmt->execute();
+        $stmt->close();
+    }
+    echo 'Changes made, go back to <a href="index.php">admin page</a><br/>';
+} else {
+    $id = (int)($_REQUEST['id'] ?? 0);
+}
+
+$stmt2 = $db->prepare('SELECT * FROM kuvat WHERE id = ? LIMIT 1');
+if ($stmt2 !== false) {
+    $stmt2->bind_param('i', $id);
+    $stmt2->execute();
+    $row = $stmt2->get_result()->fetch_assoc();
+    $stmt2->close();
+    if (is_array($row)) {
+        $file = autoviewer_image_basename((string)($row['name'] ?? ''));
+        $nimi = (string)($row['nimi'] ?? '');
+        $radius = (string)($row['lapimitta'] ?? '');
+        $hinta = (string)($row['hinta'] ?? '');
+        $pysty = (int)($row['pysty'] ?? 0);
+    }
+}
+?><!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>IMAGE EDIT</title>
 <style type="text/css">
 @import 'css/index.css';
@@ -14,64 +58,24 @@ print '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://ww
 <script type="text/javascript" src="js/lightbox.js"></script>
 </head>
 <body>
-<?php
-
-
-if ( file_exists('../config.php') )
-{
-   include('../config.php');
-}
-
-mysql_connect('localhost',$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-
-
-if(isset($_REQUEST['testi'])){
-	$id = (int)$_REQUEST['testi'];
-
-	$pystyarvo = $_REQUEST['pysty'];
-
-
-	$query= "update kuvat set nimi = '" . $_REQUEST['nimi'] . "', pysty = " . $pystyarvo . ", lapimitta = " . $_REQUEST['radius'] . ", hinta = " . $_REQUEST['hinta'] . " where id=" . $id;
- 
-	$result=mysql_query($query);
-	echo "Changes made, go back to <a href=\"index.php\">admin page</a><br/>";
-}else{
-	$id = (int)$_REQUEST['id'];
-}
-
-//hae tiedot jos jo kannassa, näytä kuva
-
-$query= "SELECT * FROM kuvat where id = " . $id;
-$result=mysql_query($query);
-$num=mysql_numrows($result);
-mysql_close();
-$i=0;
-
-while ($i < $num) {
-
-	$file = mysql_result($result,$i,"name");
-	$nimi = mysql_result($result,$i,"nimi");
-	$radius = mysql_result($result,$i,"lapimitta");
-	$hinta = mysql_result($result,$i,"hinta");
-	$pysty = mysql_result($result,$i,"pysty");
-	$i++;
-
-}
-
-?>
-<img src="../images/<?php echo $file; ?>" width="100">
-<form>
-	name: <input type="text" rows="1" name="nimi" value="<?php echo $nimi; ?>"><br/>
-	price: <input type="text" name="hinta" value="<?php echo $hinta; ?>"><br/>
-	diameter: <input type="text" name="radius" value="<?php echo $radius; ?>"><br/>
-	orientation<SELECT name="pysty" ID="pysty" VALUE="pysty"> 
-		<OPTION value="1" <?php if($pysty == 1) echo "SELECTED"; ?>>horizontal</OPTION>
-      		<OPTION value="0" <?php if($pysty == 0) echo "SELECTED"; ?>>vertical</OPTION>
+<?php if ($file !== '') { ?>
+<img src="../images/<?php echo h($file); ?>" width="100" alt="">
+<?php } ?>
+<form method="get" action="edit.php">
+	name: <input type="text" name="nimi" value="<?php echo h($nimi); ?>"><br/>
+	price: <input type="text" name="hinta" value="<?php echo h($hinta); ?>"><br/>
+	diameter: <input type="text" name="radius" value="<?php echo h($radius); ?>"><br/>
+	orientation<SELECT name="pysty" id="pysty">
+		<OPTION value="1" <?php if ($pysty === 1) {
+		    echo 'selected';
+		} ?>>horizontal</OPTION>
+      		<OPTION value="0" <?php if ($pysty === 0) {
+      		    echo 'selected';
+      		} ?>>vertical</OPTION>
    	</SELECT><br/>
-	<input type="hidden" name="testi" value="<?php echo $id?>">
-	<input type="hidden" name="id" value="<?php echo $id?>">
+	<input type="hidden" name="testi" value="<?php echo h((string) $id); ?>">
+	<input type="hidden" name="id" value="<?php echo h((string) $id); ?>">
 	<input type="submit" value="Change">
-</form> 
+</form>
 </body>
 </html>

@@ -1,67 +1,69 @@
 <?php
 
-function add2db2($gallery, $fname, $nimi, $lapimitta, $hinta, $pysty){
+declare(strict_types=1);
 
-	if ( file_exists('../config.php') ){include('../config.php');}
-	mysql_connect($host,$username,$password);
-	@mysql_select_db($database) or die( "Unable to select database on update");
-	$query = "select max(jarjestys)+1 as top from kuvat where galleria=" . $gallery;
-	$result = mysql_query($query);	
-	$num=@mysql_numrows($result);
-	if($num > 0){
-		$top = (int)mysql_result($result,0,"top");
-	}else{
-		$top = 1;
-	}
-	$query2 = "INSERT INTO kuvat (galleria, name, nimi, lapimitta, hinta, pysty, jarjestys) VALUES (" . $gallery . ",'" . $fname . "','" . $nimi . "'," . $lapimitta . "," . $hinta . "," . $pysty . ", " . $top . ")";
-	mysql_query($query2);	
-	mysql_close();	
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+function add2db2(int $gallery, string $fname, string $nimi, string $lapimitta, int $hinta, int $pysty): void
+{
+    $db = autoviewer_db();
+    $top = 1;
+    $stmt = $db->prepare('SELECT COALESCE(MAX(jarjestys), 0) + 1 AS top FROM kuvat WHERE galleria = ?');
+    if ($stmt !== false) {
+        $stmt->bind_param('i', $gallery);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (is_array($row)) {
+            $top = (int)($row['top'] ?? 1);
+        }
+    }
+
+    $stmt2 = $db->prepare(
+        'INSERT INTO kuvat (galleria, name, nimi, lapimitta, hinta, pysty, jarjestys) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    if ($stmt2 !== false) {
+        $stmt2->bind_param('isssiii', $gallery, $fname, $nimi, $lapimitta, $hinta, $pysty, $top);
+        $stmt2->execute();
+        $stmt2->close();
+    }
 }
 
-function add2db($fname, $nimi, $lapimitta, $hinta, $pysty){
-	if ( file_exists('../config.php') ){include('../config.php');}	
-	mysql_connect($host,$username,$password);
-	@mysql_select_db($database) or die( "Unable to select database on update");
+/**
+ * Move validated JPEG upload to ../images/ under a server-chosen filename.
+ *
+ * @param array{name: string, type: string, tmp_name: string, error: int, size: int} $file
+ */
+function do_upload(array $file, string $targetBasename): bool
+{
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return false;
+    }
+    $temp_name = $file['tmp_name'];
+    if ($temp_name === '' || !is_uploaded_file($temp_name)) {
+        return false;
+    }
+    $file_size = (int) $file['size'];
+    if ($file_size > 3_000_000) {
+        return false;
+    }
 
-	$query = "select max(jarjestys)+1 as top from kuvat";
-	$result = mysql_query($query);
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($temp_name);
+    if (!in_array($mime, ['image/jpeg', 'image/jpg'], true)) {
+        return false;
+    }
 
-	
-	$top = (int)mysql_result($result,0,"top");
+    if (!is_array(getimagesize($temp_name))) {
+        return false;
+    }
 
-	$query2 = "INSERT INTO kuvat (name, nimi, lapimitta, hinta, pysty, jarjestys) VALUES ('" . $fname . "','" . $nimi . "'," . $lapimitta . "," . $hinta . "," . $pysty . ", " . $top . ")";
+    $image_upload_dir = dirname(__DIR__) . '/images/';
+    if (!is_dir($image_upload_dir) && !mkdir($image_upload_dir, 0755, true) && !is_dir($image_upload_dir)) {
+        return false;
+    }
 
-	mysql_query($query2);	
-	mysql_close();	
+    $file_path = $image_upload_dir . $targetBasename;
+
+    return move_uploaded_file($temp_name, $file_path);
 }
-
-function do_upload($fname) {
-  	$temp_name = $_FILES[$fname]['tmp_name'];
-     	$file_type = $_FILES[$fname]['type'];
-     	$file_size = $_FILES[$fname]['size'];
-     	$result    = $_FILES[$fname]['error'];
-	$file_name = $_FILES[$fname]['name'];
-
-	$image_upload_dir = "../images/";
-
-     	//File Name Check
-    	if ( $temp_name =="") {
-         	$message = "no file";
-         	return $message;
-    	}
-    	//File Size Check - under 3 megaa
-    	else if ( $file_size > 3000000) {
-       		$message = "file too big";
-        	return $message;
-    	}else if ( $file_type == "image/jpg" || $file_type == "image/pjpeg" || $file_type == "image/jpeg") {
-     		$file_path = $image_upload_dir.$file_name;
-	    	$message  =  move_uploaded_file($temp_name, $file_path);
-    	}else{
-		$message = "bad file";
-        	return $message;
-    	}
-    	return $message;
-}
-
-?>
-

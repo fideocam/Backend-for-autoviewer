@@ -1,9 +1,99 @@
 <?php
-print '<?xml version=3D"1.0" encoding=3D"utf-8"?>';
-print '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml10.dtd">';
-?>
-<html>
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+$nimi = ' ';
+$link = ' ';
+$bgcolor = '#000000';
+$padding = 10;
+$frame = 10;
+$displaytime = 3;
+$button = 'Create';
+$id = 0;
+
+$db = autoviewer_db();
+
+if (isset($_REQUEST['testi'], $_REQUEST['id'])) {
+    $id = (int) $_REQUEST['id'];
+    $nimiIn = (string)($_REQUEST['nimi'] ?? '');
+    $linkIn = (string)($_REQUEST['link'] ?? '');
+    $bgcolorIn = (string)($_REQUEST['bgcolor'] ?? '#000000');
+    $paddingIn = (int)($_REQUEST['padding'] ?? 0);
+    $frameIn = (int)($_REQUEST['frame'] ?? 0);
+    $displaytimeIn = (int)($_REQUEST['displaytime'] ?? 0);
+
+    if ($id === 0) {
+        $top = 1;
+        $r = $db->query('SELECT COALESCE(MAX(jarjestys), 0) + 1 AS top FROM galleriat');
+        if ($r instanceof mysqli_result) {
+            $row = $r->fetch_assoc();
+            $top = (int)($row['top'] ?? 1);
+            $r->free();
+        }
+        $stmt = $db->prepare(
+            'INSERT INTO galleriat (nimi, link, frameColor, imagePadding, frameWidth, displayTime, jarjestys) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        if ($stmt !== false) {
+            $stmt->bind_param(
+                'sssiiii',
+                $nimiIn,
+                $linkIn,
+                $bgcolorIn,
+                $paddingIn,
+                $frameIn,
+                $displaytimeIn,
+                $top
+            );
+            $stmt->execute();
+            $stmt->close();
+        }
+        echo 'A new gallery created. ';
+        echo 'Go back to <a href="index.php">admin page</a><br/>';
+    } else {
+        $stmt = $db->prepare(
+            'UPDATE galleriat SET nimi = ?, displayTime = ?, link = ?, frameColor = ?, imagePadding = ?, frameWidth = ? WHERE id = ?'
+        );
+        if ($stmt !== false) {
+            $stmt->bind_param(
+                'sissiii',
+                $nimiIn,
+                $displaytimeIn,
+                $linkIn,
+                $bgcolorIn,
+                $paddingIn,
+                $frameIn,
+                $id
+            );
+            $stmt->execute();
+            $stmt->close();
+        }
+        echo 'Changes made, go back to <a href="index.php">admin page</a><br/>';
+    }
+} elseif (!isset($_REQUEST['testi']) && isset($_REQUEST['id'])) {
+    $button = 'Change';
+    $id = (int) ($_REQUEST['id'] ?? 0);
+    $stmt = $db->prepare('SELECT * FROM galleriat WHERE id = ? LIMIT 1');
+    if ($stmt !== false) {
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (is_array($row)) {
+            $nimi = (string)($row['nimi'] ?? ' ');
+            $link = (string)($row['link'] ?? ' ');
+            $bgcolor = (string)($row['frameColor'] ?? '#000000');
+            $padding = (int)($row['imagePadding'] ?? 10);
+            $frame = (int)($row['frameWidth'] ?? 10);
+            $displaytime = (int)($row['displayTime'] ?? ($row['displaytime'] ?? 3));
+        }
+    }
+}
+?><!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>GALLERY EDIT</title>
 <style type="text/css">
 @import 'css/index.css';
@@ -11,89 +101,17 @@ print '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://ww
 </style>
 </head>
 <body>
-<?php
-if ( file_exists('../config.php') )
-{
-   include('../config.php');
-}
 
-	$nimi = " ";
-	$link = " ";
-	$bgcolor = "#000000";
-	$padding = 10;
-	$frame = 10;
-	$displaytime = 3;
-	$button = "Create";
-	$id = 0;
-
-mysql_connect($host,$username,$password);
-@mysql_select_db($database) or die('Unable to select database');
-
-/*
-three cases
-* new gallery input = do nothing = no need to identify
-* new gallery creation = insert = id on 0, testi on 0
-* old gallery update input = get data = id submitted, no testi - ok
-* old gallery data update = update = both testi and id not 0
-*/
-
-
-
-if(isset($_REQUEST['testi']) & isset($_REQUEST['id'])){
-	//uusia arvoja vietäväksi kantaan!!!
-	$id = (int)$_REQUEST['id'];
-	if($id == 0){ //uuden lisäys		
-		$query3 = "select max(jarjestys)+1 as top from galleriat";
-		$query3 = "select max(jarjestys)+1 as top from galleriat";
-		$result = mysql_query($query3);
-		$top = (int)mysql_result($result,0,"top");	
-		$query= "insert into galleriat (nimi, link, frameColor, imagePadding, frameWidth, displayTime, jarjestys) values ('" . $_REQUEST['nimi'] . "','" . $_REQUEST['link'] . "','" . $_REQUEST['bgcolor'] . "'," . $_REQUEST['padding'] . "," . $_REQUEST['frame'] .",".  $_REQUEST['displaytime']. "," . $top . ")";
-		echo "A new gallery created. ";
-		//echo "<a href='upload.php?gallery=" .  $top ."'>add images</a> or";
-		echo "Go back to <a href=\"index.php\">admin page</a><br/>";
-	}else{ // vanhan päivitys
-		$query= "update galleriat set nimi = '" . $_REQUEST['nimi'] . "', displayTime = " . $_REQUEST['displaytime'] . ", link = '" . $_REQUEST['link'] . "', frameColor = '" . $_REQUEST['bgcolor'] . "', imagePadding = " . $_REQUEST['padding'] . ", frameWidth = " . $_REQUEST['frame'] . " where id=" . $id;	
-		echo "Changes made, go back to <a href=\"index.php\">admin page</a><br/>";
-	}
-	$result= mysql_query($query);
-
-}else if(!isset($_REQUEST['testi']) & isset($_REQUEST['id'])){
-	
-	$button = "Change";
-	$id = (int)@$_REQUEST['id'];
-	//hae tiedot jos jo kannassa, näytä kuva
-	$query= "SELECT * FROM galleriat where id = " . $id;
-	$result=mysql_query($query);
-	$num=mysql_numrows($result);
-	//mysql_close();
-	$i=0;
-
-	while ($i < $num) {
-		$nimi = mysql_result($result,$i,"nimi");
-		$link = mysql_result($result,$i,"link");
-		$bgcolor = mysql_result($result,$i,"frameColor");
-		$padding = mysql_result($result,$i,"imagePadding");
-		$frame = mysql_result($result,$i,"frameWidth");
-		$displaytime = mysql_result($result,$i,"displaytime");;
-		$i++;
-	}
-	
-}
-
-mysql_close();
-/*<img src="../images/<?php echo $file; ?>" width="100">*/
-?>
-
-<form>
-	<input type="hidden" name="id" value="<?php echo $id?>">
-	<input type="hidden" name="testi" value="<?php echo $id?>">
-	gallery title: <input type="text" rows="1" name="nimi" value="<?php echo $nimi?>"><br/>
-	gallery link: <input type="text" rows="1" name="link" value="<?php echo $link?>"><br/>
-	background color: <input type="text" name="bgcolor" value="<?php echo $bgcolor?>"><br/>
-	image padding: <input type="text" name="padding" value="<?php echo $padding?>"><br/>
-	frame width: <input type="text" name="frame" value="<?php echo $frame?>"><br/>
-	displayTime: <input type="text" name="displaytime" value="<?php echo $displaytime?>"><br/>
-	<input type="submit" value="<?php echo $button?>">
-</form> 
+<form method="get" action="galleryedit.php">
+	<input type="hidden" name="id" value="<?php echo h((string) $id); ?>">
+	<input type="hidden" name="testi" value="<?php echo h((string) $id); ?>">
+	gallery title: <input type="text" name="nimi" value="<?php echo h($nimi); ?>"><br/>
+	gallery link: <input type="text" name="link" value="<?php echo h($link); ?>"><br/>
+	background color: <input type="text" name="bgcolor" value="<?php echo h($bgcolor); ?>"><br/>
+	image padding: <input type="text" name="padding" value="<?php echo h((string) $padding); ?>"><br/>
+	frame width: <input type="text" name="frame" value="<?php echo h((string) $frame); ?>"><br/>
+	displayTime: <input type="text" name="displaytime" value="<?php echo h((string) $displaytime); ?>"><br/>
+	<input type="submit" value="<?php echo h($button); ?>">
+</form>
 </body>
 </html>

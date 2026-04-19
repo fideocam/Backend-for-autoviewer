@@ -1,13 +1,15 @@
 <?php
-	if ( file_exists('gdb.php') )
-	{
-		include('gdb.php');	
-	}
-	$list = getList();
-?>
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html>
+
+declare(strict_types=1);
+
+if (file_exists(__DIR__ . '/gdb.php')) {
+    include __DIR__ . '/gdb.php';
+}
+$list = getList();
+?><!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>GALLERY ADMIN</title>
 <link rel="stylesheet" type="text/css" href="style.css">
 <script src="js/prototype.js"></script>
@@ -32,25 +34,25 @@ onLoaded: function(){$('workingMsg').hide()}
 <body>
 <div id="menu">
 <b>ADMIN</b><br/>
-<a href=galleryedit.php>Add new gallery</a>
+<a href="galleryedit.php">Add new gallery</a>
 </div>
 <div id="workingMsg" style="display:none;">Updating database...</div>
 <div id="listContainer">
 	<?php
-	foreach($list as $item) {
-		?>
-		<div id="item_<?php echo$item['id'];?>">
-		<a href="gallery.php?gallery=<?php echo $item['id'];?>">
-		<?php 
-		//echo '<img src=/"../images/' . $item['image'] . '/" width="200"/></br>';
-		echo $item['nimi'] . "</a>";
-		echo '<br/><a href=galleryedit.php?id='.$item['id'].'&gallery='.$item['id'].'><img src="icons/change.gif" border="0" alt="edit"></a>';
-		echo '<a href=deletegallery.php?id='.$item['id'].'&gallery='.$item['id'].'><img src="icons/close.gif" border="0" alt="delete"></a>';
-	?>
+    foreach ($list as $item) {
+        $gid = (int)($item['id'] ?? 0);
+        ?>
+		<div id="item_<?php echo h((string) $gid); ?>">
+		<a href="gallery.php?gallery=<?php echo h((string) $gid); ?>">
+		<?php
+        echo h((string)($item['nimi'] ?? '')) . '</a>';
+        echo '<br/><a href="galleryedit.php?id=' . $gid . '&amp;gallery=' . $gid . '"><img src="icons/change.gif" width="16" height="16" alt="edit"></a>';
+        echo '<a href="deletegallery.php?gallery=' . $gid . '"><img src="icons/close.gif" width="16" height="16" alt="delete"></a>';
+        ?>
 		</div>
 		<?php
-	}
-	?>
+    }
+    ?>
 </div>
 <div id="todo">
 <b>Sprint list ie. bugs to fix:</b>
