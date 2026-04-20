@@ -1,0 +1,34 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.viewer-swiper {
+  height: calc(100vh - 56px);
+  background: #181818;
+}
+
+.viewer-swiper .swiper-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.viewer-swiper img {
+  max-width: 100%;
+  max-height: calc(100vh - 200px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.viewer-caption {
+  color: #f8f9fa;
+  text-align: center;
+  margin-top: 0.75rem;
+  max-width: 48rem;
+  font-size: 0.95rem;
+}

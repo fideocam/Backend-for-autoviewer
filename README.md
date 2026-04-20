@@ -52,13 +52,57 @@ Optional: [Composer](https://getcomposer.org/) only to validate platform require
 
 If you need a gallery that works everywhere today, plan a **separate HTML/JavaScript viewer** that consumes the same (or similar) XML from `gallerydata.php`, or replace the Flash embed in `gallery.php` entirely.
 
+This repository includes a **modern JavaScript viewer** (see below).
+
+## JavaScript viewer (React + Bootstrap + Swiper)
+
+The `viewer/` folder contains a static **React** app (built from `viewer-app/`) that lists galleries and shows a full-width slideshow with **autoplay**, **keyboard** and **mouse** navigation, using [**Swiper**](https://swiperjs.com/) (MIT). Styling uses **Bootstrap 5**. Routing uses the URL **hash** (`#/`, `#/gallery/3`) so it works from a plain static directory without SPA rewrite rules.
+
+Data sources:
+
+- `api/galleries.php` — JSON list of galleries (`id`, `link`, `nimi`).
+- `gallerydata.php?id=…` — same XML as the Flash viewer (parsed in the browser).
+
+### Deploy (production)
+
+1. From the repo root, install and build once (Node.js 18+):
+
+   ```bash
+   cd viewer-app && npm ci && npm run build
+   ```
+
+   Output is written to **`viewer/`** next to `index.php`.
+
+2. Open **`https://your-site.example/viewer/`** (or `/path/to/repo/viewer/`). Links resolve to `../api/galleries.php`, `../gallerydata.php`, and `../images/…` automatically when the app lives in the `viewer/` subdirectory.
+
+### Local development
+
+1. In one terminal, from the **repository root**, start PHP’s built-in server (serves `api/`, `gallerydata.php`, `images/`):
+
+   ```bash
+   php -S 127.0.0.1:8080 -t .
+   ```
+
+2. In another terminal:
+
+   ```bash
+   cd viewer-app && npm install && npm run dev
+   ```
+
+3. Open the URL Vite prints (usually `http://127.0.0.1:5173/`). The Vite dev server **proxies** `/api`, `/gallerydata.php`, and `/images` to `http://127.0.0.1:8080` (see `viewer-app/vite.config.ts`).
+
+Alternatively, set **`VITE_API_BASE`** to your PHP origin (e.g. `http://127.0.0.1:8080`) and run `npm run dev`; requests then hit that base directly.
+
 ## Layout (after install)
 
 | Path | Role |
 |------|------|
 | `index.php` | Public list of galleries |
 | `gallery.php` | Flash viewer shell (needs `autoviewer.swf` + `swfobject.js`) |
-| `gallerydata.php` | XML feed for AutoViewer (`?id=<gallery_id>`) |
+| `viewer/` | Built **React** gallery (no Flash); open `viewer/index.html` via web server |
+| `viewer-app/` | Source for the React app (run `npm run build` to refresh `viewer/`) |
+| `api/galleries.php` | JSON gallery list for the JS viewer |
+| `gallerydata.php` | XML feed for AutoViewer and the JS viewer (`?id=<gallery_id>`) |
 | `images/` | Uploaded JPEGs (served as `images/<filename>` in XML) |
 | `admin/` | Gallery and image management |
 
